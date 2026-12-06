@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistema de Férias</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- ============ LOGIN ============ -->
+  <section id="tela-login" class="tela-login" hidden>
+    <form id="form-login" class="card card-login">
+      <h1>Sistema de Férias</h1>
+      <p class="sutil">Entre com seu login e senha</p>
+      <label>Login <input name="login" autocomplete="username" required autofocus /></label>
+      <label>Senha <input name="senha" type="password" autocomplete="current-password" required /></label>
+      <p id="msg-login" class="msg" hidden></p>
+      <button type="submit" class="primario">Entrar</button>
+    </form>
+  </section>
+
+  <!-- ============ APLICAÇÃO ============ -->
+  <section id="tela-app" hidden>
+    <header class="topo">
+      <h1>Sistema de Férias</h1>
+      <span id="info-usuario" class="info-usuario"></span>
+      <button id="btn-sair" class="secundario">Sair</button>
+    </header>
+    <nav id="abas" class="abas"></nav>
+
+    <main class="conteudo">
+      <!-- ---------- FÉRIAS ---------- -->
+      <section id="aba-ferias" class="aba">
+        <div id="painel-lancar" class="card">
+          <h2 id="titulo-form-ferias">Lançar férias</h2>
+          <form id="form-ferias" class="grade-form">
+            <input type="hidden" name="editando_id" />
+            <label>Funcionário
+              <select name="usuario_id" required></select>
+            </label>
+            <label>Início <input type="date" name="data_inicio" min="2020-01-01" max="2050-12-31" required /></label>
+            <label>Fim <input type="date" name="data_fim" min="2020-01-01" max="2050-12-31" required /></label>
+            <label>Dias <output id="dias-calculados">–</output></label>
+            <label class="largo">Observação <input name="observacao" maxlength="200" placeholder="Opcional" /></label>
+            <div class="acoes-form largo">
+              <button type="submit" class="primario">Salvar</button>
+              <button type="button" id="btn-cancelar-ferias" class="secundario" hidden>Cancelar edição</button>
+            </div>
+          </form>
+          <p id="msg-ferias" class="msg" hidden></p>
+        </div>
+
+        <div class="card">
+          <div class="cabecalho-lista">
+            <h2 id="titulo-lista-ferias">Férias</h2>
+            <div class="filtros">
+              <input id="filtro-busca" type="search" placeholder="Buscar por nome..." />
+              <select id="filtro-status">
+                <option value="">Todos os status</option>
+                <option value="agendada">Agendada</option>
+                <option value="andamento">Em andamento</option>
+                <option value="concluida">Concluída</option>
+              </select>
+            </div>
+          </div>
+          <p id="resumo-ferias" class="sutil"></p>
+          <div class="tabela-rolagem">
+            <table>
+              <thead>
+                <tr>
+                  <th>Funcionário</th><th>Setor</th><th>Início</th><th>Fim</th><th>Dias</th>
+                  <th>Status</th><th>Observação</th><th>Lançado por</th><th></th>
+                </tr>
+              </thead>
+              <tbody id="tabela-ferias"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- CALENDÁRIO ---------- -->
+      <section id="aba-calendario" class="aba" hidden>
+        <div class="card">
+          <div class="cal-barra">
+            <div class="cal-nav">
+              <button type="button" id="cal-anterior" class="secundario" title="Mês anterior">‹</button>
+              <select id="cal-mes" aria-label="Mês"></select>
+              <select id="cal-ano" aria-label="Ano"></select>
+              <button type="button" id="cal-proximo" class="secundario" title="Próximo mês">›</button>
+              <button type="button" id="cal-hoje" class="secundario">Hoje</button>
+            </div>
+            <select id="cal-setor" aria-label="Setor" hidden></select>
+          </div>
+          <p id="cal-resumo" class="sutil"></p>
+          <div class="calendario">
+            <div class="cal-semana">Dom</div><div class="cal-semana">Seg</div><div class="cal-semana">Ter</div>
+            <div class="cal-semana">Qua</div><div class="cal-semana">Qui</div><div class="cal-semana">Sex</div>
+            <div class="cal-semana">Sáb</div>
+          </div>
+          <div id="cal-dias" class="calendario"></div>
+        </div>
+
+        <div class="card">
+          <h2 id="cal-detalhe-titulo">De férias neste mês</h2>
+          <ul id="cal-detalhe" class="cal-lista"></ul>
+        </div>
+      </section>
+
+      <!-- ---------- USUÁRIOS (RH) ---------- -->
+      <section id="aba-usuarios" class="aba" hidden>
+        <div class="card">
+          <h2 id="titulo-form-usuario">Novo usuário</h2>
+          <form id="form-usuario" class="grade-form">
+            <input type="hidden" name="editando_id" />
+            <label>Nome <input name="nome" required /></label>
+            <label>Login <input name="login" required autocomplete="off" /></label>
+            <label>Senha <input name="senha" type="password" autocomplete="new-password" /></label>
+            <label>Perfil
+              <select name="perfil" required>
+                <option value="funcionario">Funcionário</option>
+                <option value="lider">Líder de setor</option>
+                <option value="admin">RH (Administrador)</option>
+              </select>
+            </label>
+            <label>Setor <select name="setor_id"></select></label>
+            <label class="checkbox"><input type="checkbox" name="ativo" checked /> Ativo</label>
+            <div class="acoes-form largo">
+              <button type="submit" class="primario">Salvar</button>
+              <button type="button" id="btn-cancelar-usuario" class="secundario" hidden>Cancelar edição</button>
+            </div>
+          </form>
+          <p id="msg-usuario" class="msg" hidden></p>
+        </div>
+        <div class="card">
+          <h2>Usuários</h2>
+          <div class="tabela-rolagem">
+            <table>
+              <thead><tr><th>Nome</th><th>Login</th><th>Perfil</th><th>Setor</th><th>Situação</th><th></th></tr></thead>
+              <tbody id="tabela-usuarios"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- SETORES (RH) ---------- -->
+      <section id="aba-setores" class="aba" hidden>
+        <div class="card">
+          <h2 id="titulo-form-setor">Novo setor</h2>
+          <form id="form-setor" class="grade-form">
+            <input type="hidden" name="editando_id" />
+            <label>Nome do setor <input name="nome" required /></label>
+            <div class="acoes-form">
+              <button type="submit" class="primario">Salvar</button>
+              <button type="button" id="btn-cancelar-setor" class="secundario" hidden>Cancelar edição</button>
+            </div>
+          </form>
+          <p id="msg-setor" class="msg" hidden></p>
+        </div>
+        <div class="card">
+          <h2>Setores</h2>
+          <table>
+            <thead><tr><th>Setor</th><th>Líder(es)</th><th>Pessoas</th><th></th></tr></thead>
+            <tbody id="tabela-setores"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ---------- MINHA CONTA ---------- -->
+      <section id="aba-conta" class="aba" hidden>
+        <div class="card card-estreito">
+          <h2>Alterar minha senha</h2>
+          <form id="form-senha">
+            <label>Senha atual <input name="senha_atual" type="password" autocomplete="current-password" required /></label>
+            <label>Nova senha <input name="nova_senha" type="password" autocomplete="new-password" minlength="6" required /></label>
+            <label>Confirmar nova senha <input name="confirmar" type="password" autocomplete="new-password" minlength="6" required /></label>
+            <button type="submit" class="primario">Alterar senha</button>
+          </form>
+          <p id="msg-senha" class="msg" hidden></p>
+        </div>
+      </section>
+    </main>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>

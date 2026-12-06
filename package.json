@@ -1,0 +1,19 @@
+{
+  "name": "sistema-ferias",
+  "version": "1.0.0",
+  "description": "Sistema de controle de férias por setor (RH, líderes e funcionários)",
+  "main": "src/server.js",
+  "private": true,
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.js",
+    "dev": "node --disable-warning=ExperimentalWarning --watch src/server.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "express": "^5.1.0",
+    "express-session": "^1.18.1"
+  }
+}
