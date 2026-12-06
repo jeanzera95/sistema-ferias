@@ -93,15 +93,28 @@ async function iniciarApp() {
 
   const tituloFerias = { admin: 'Férias de todos', lider: 'Férias do setor', funcionario: 'Minhas férias' }[u.perfil];
   const abas = [['ferias', tituloFerias], ['calendario', 'Calendário']];
-  if (u.perfil === 'admin') abas.push(['usuarios', 'Usuários'], ['setores', 'Setores']);
-  abas.push(['conta', 'Minha conta']);
+  if (u.perfil !== 'funcionario') abas.push(['usuarios', 'Funcionários']);
+  if (u.perfil === 'admin') abas.push(['setores', 'Setores']);
+  abas.push(['regras', 'Regras de férias'], ['conta', 'Minha conta']);
   $('#abas').innerHTML = abas.map(([id, t]) => `<button data-aba="${id}">${esc(t)}</button>`).join('');
   $('#titulo-lista-ferias').textContent = tituloFerias;
 
   // Funcionário só visualiza; líder e RH lançam férias.
   $('#painel-lancar').hidden = u.perfil === 'funcionario';
 
+  // Líder cadastra apenas funcionários do próprio setor: perfil e setor ficam fixos.
+  const ehLider = u.perfil === 'lider';
+  $('#campo-perfil').hidden = ehLider;
+  $('#campo-setor').hidden = ehLider;
+  $('#dica-form-usuario').hidden = !ehLider;
+  $('#dica-form-usuario').textContent = ehLider
+    ? `O funcionário será cadastrado no setor ${u.setor || ''}. Ele entra no sistema com o login e a senha definidos aqui.`
+    : '';
+  $('#titulo-lista-usuarios').textContent = ehLider ? `Funcionários do setor ${u.setor || ''}` : 'Funcionários e usuários';
+
   limparFormFerias();
+  limparFormUsuario();
+  $('#painel-situacao').hidden = true;
   await carregarDados();
   trocarAba('ferias');
 }
@@ -129,11 +142,185 @@ async function carregarDados() {
   renderSelectFuncionarios();
   renderFiltroSetorCalendario();
   renderCalendario();
-  if (perfil === 'admin') {
+  renderMinhaSituacao();
+  atualizarInfoLancamento();
+  if (perfil !== 'funcionario') {
     renderUsuarios();
+    if (situacaoAbertaId) abrirSituacao(situacaoAbertaId);
+  }
+  if (perfil === 'admin') {
     renderSetores();
     renderSelectSetores();
   }
+}
+
+// ================== Saldo de férias (CLT) ==================
+// A partir da data de admissão, calcula os períodos aquisitivos (12 meses cada),
+// o prazo para tirar (12 meses seguintes) e quanto já foi lançado em cada um.
+// Os dias lançados são descontados do período mais antigo primeiro.
+function somarAnos(iso, anos) {
+  const [a, m, d] = iso.split('-').map(Number);
+  const data = new Date(Date.UTC(a + anos, m - 1, d));
+  if (data.getUTCMonth() !== m - 1) data.setUTCDate(0); // 29/02 em ano não bissexto
+  return data.toISOString().slice(0, 10);
+}
+
+function somarDias(iso, dias) {
+  const data = new Date(iso + 'T00:00:00Z');
+  data.setUTCDate(data.getUTCDate() + dias);
+  return data.toISOString().slice(0, 10);
+}
+
+function tempoDeCasa(admissao, hoje = hojeISO()) {
+  if (!admissao || admissao > hoje) return 'Ainda não começou';
+  const [a1, m1, d1] = admissao.split('-').map(Number);
+  const [a2, m2, d2] = hoje.split('-').map(Number);
+  let meses = (a2 - a1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0);
+  const anos = Math.floor(meses / 12);
+  meses %= 12;
+  const partes = [];
+  if (anos) partes.push(`${anos} ano${anos > 1 ? 's' : ''}`);
+  if (meses) partes.push(`${meses} ${meses > 1 ? 'meses' : 'mês'}`);
+  return partes.join(' e ') || 'Menos de 1 mês';
+}
+
+function situacaoFerias(usuario, hoje = hojeISO()) {
+  const admissao = usuario?.data_admissao;
+  if (!admissao) return null;
+
+  const periodos = [];
+  for (let k = 0; k < 80; k++) {
+    const inicio = somarAnos(admissao, k);
+    if (inicio > hoje) break;
+    const fim = somarDias(somarAnos(admissao, k + 1), -1);
+    periodos.push({
+      numero: k + 1,
+      inicio,
+      fim,
+      completo: fim < hoje,
+      direitoEm: somarAnos(admissao, k + 1),
+      limite: somarDias(somarAnos(admissao, k + 2), -1),
+      usados: 0,
+    });
+  }
+
+  let diasLancados = estado.ferias
+    .filter((f) => f.usuario_id === usuario.id)
+    .reduce((soma, f) => soma + f.dias, 0);
+
+  for (const p of periodos) {
+    if (!p.completo) continue;
+    p.usados = Math.min(30, diasLancados);
+    diasLancados -= p.usados;
+  }
+  const emAquisicao = periodos.find((p) => !p.completo);
+  if (emAquisicao) emAquisicao.usados = diasLancados; // férias antecipadas/coletivas
+  else if (diasLancados > 0 && periodos.length) periodos[periodos.length - 1].usados += diasLancados;
+
+  for (const p of periodos) {
+    p.saldo = p.completo ? Math.max(0, 30 - p.usados) : 0;
+    if (!p.completo) p.status = 'aquisicao';
+    else if (p.saldo === 0) p.status = 'quitado';
+    else if (p.limite < hoje) p.status = 'vencido';
+    else p.status = 'a-vencer';
+  }
+
+  const pendentes = periodos.filter((p) => p.saldo > 0);
+  return {
+    admissao,
+    tempo: tempoDeCasa(admissao, hoje),
+    periodos,
+    saldo: pendentes.reduce((s, p) => s + p.saldo, 0),
+    vencidos: pendentes.filter((p) => p.status === 'vencido').length,
+    proximoLimite: pendentes.find((p) => p.status === 'a-vencer')?.limite || null,
+    proximoDireito: emAquisicao?.direitoEm || null,
+  };
+}
+
+const STATUS_PERIODO = {
+  quitado: 'Quitado',
+  'a-vencer': 'Dentro do prazo',
+  vencido: 'Vencido (pagar em dobro)',
+  aquisicao: 'Em aquisição',
+};
+
+function htmlSituacao(sit) {
+  if (!sit) return '<p class="sutil">Data de admissão não cadastrada. Peça ao RH ou ao seu líder para preencher.</p>';
+  const resumo = `
+    <div class="resumo-situacao">
+      <div><span>Admissão</span><strong>${formatarData(sit.admissao)}</strong></div>
+      <div><span>Tempo de casa</span><strong>${esc(sit.tempo)}</strong></div>
+      <div class="${sit.vencidos ? 'alerta' : ''}"><span>Saldo disponível</span><strong>${sit.saldo} dia(s)</strong></div>
+      <div class="${sit.vencidos ? 'alerta' : ''}"><span>Tirar até</span><strong>${
+        sit.vencidos ? 'Prazo vencido!' : sit.proximoLimite ? formatarData(sit.proximoLimite) : '—'
+      }</strong></div>
+      <div><span>Próximo direito (+30 dias)</span><strong>${sit.proximoDireito ? formatarData(sit.proximoDireito) : '—'}</strong></div>
+    </div>`;
+  const linhas = [...sit.periodos].reverse().map((p) => `<tr>
+      <td>${p.numero}º</td>
+      <td>${formatarData(p.inicio)} a ${formatarData(p.fim)}</td>
+      <td>${p.completo ? formatarData(p.limite) : `direito em ${formatarData(p.direitoEm)}`}</td>
+      <td>${p.completo ? 30 : '—'}</td>
+      <td>${p.usados}</td>
+      <td>${p.completo ? p.saldo : '—'}</td>
+      <td><span class="etiqueta ${p.status}">${STATUS_PERIODO[p.status]}</span></td>
+    </tr>`).join('');
+  return resumo + `
+    <div class="tabela-rolagem"><table>
+      <thead><tr><th>Período</th><th>Aquisitivo</th><th>Tirar até</th><th>Direito</th><th>Lançados</th><th>Saldo</th><th>Situação</th></tr></thead>
+      <tbody>${linhas || '<tr><td colspan="7" class="vazio">Sem períodos ainda.</td></tr>'}</tbody>
+    </table></div>`;
+}
+
+function renderMinhaSituacao() {
+  const u = estado.usuario;
+  const mostrar = u.perfil !== 'admin' || !!u.data_admissao;
+  $('#painel-minha-situacao').hidden = !mostrar;
+  if (mostrar) $('#minha-situacao').innerHTML = htmlSituacao(situacaoFerias(u));
+}
+
+// Alertas (não bloqueiam) ao lançar férias, com base nas regras da CLT.
+function atualizarInfoLancamento() {
+  const form = $('#form-ferias');
+  const alvo = estado.usuarios.find((x) => x.id === Number(form.usuario_id.value));
+  const info = $('#info-funcionario');
+  const avisos = [];
+
+  if (!alvo) {
+    info.hidden = true;
+  } else {
+    const sit = situacaoFerias(alvo);
+    info.hidden = false;
+    info.innerHTML = sit
+      ? `<strong>${esc(alvo.nome)}</strong> · Admissão ${formatarData(sit.admissao)} (${esc(sit.tempo)}) · ` +
+        `Saldo: <strong>${sit.saldo} dia(s)</strong>` +
+        (sit.vencidos ? ' · <strong style="color:var(--cor-perigo)">tem férias vencidas</strong>'
+          : sit.proximoLimite ? ` · Tirar até ${formatarData(sit.proximoLimite)}` : '')
+      : `<strong>${esc(alvo.nome)}</strong> · sem data de admissão cadastrada`;
+
+    const inicio = form.data_inicio.value;
+    const fim = form.data_fim.value;
+    if (inicio) {
+      const diaSemana = new Date(inicio + 'T00:00:00Z').getUTCDay();
+      if (diaSemana === 5 || diaSemana === 6) {
+        avisos.push('A CLT não permite iniciar férias nos 2 dias antes do descanso semanal (sexta ou sábado).');
+      }
+      const antecedencia = Math.round((Date.parse(inicio) - Date.parse(hojeISO())) / 86400000);
+      if (antecedencia < 30) avisos.push(`O aviso de férias deve ser dado com 30 dias de antecedência (faltam ${antecedencia} dia(s)).`);
+      if (sit && somarAnos(sit.admissao, 1) > inicio) {
+        avisos.push('O funcionário ainda não terá 12 meses de casa nessa data (só em férias coletivas ou antecipadas).');
+      }
+    }
+    const dias = contarDias(inicio, fim);
+    if (sit && dias) {
+      // Na edição, os dias do próprio lançamento já estão descontados do saldo.
+      const editando = estado.ferias.find((f) => f.id === Number(form.editando_id.value));
+      const saldoReal = sit.saldo + (editando && editando.usuario_id === alvo.id ? editando.dias : 0);
+      if (dias > saldoReal) avisos.push(`O período (${dias} dias) é maior que o saldo disponível (${saldoReal} dias).`);
+    }
+  }
+  $('#avisos-ferias').innerHTML = avisos.map((a) => `<li>${esc(a)}</li>`).join('');
+  $('#avisos-ferias').hidden = avisos.length === 0;
 }
 
 // ================== Férias ==================
@@ -203,9 +390,11 @@ const formFerias = $('#form-ferias');
 function atualizarDiasCalculados() {
   const dias = contarDias(formFerias.data_inicio.value, formFerias.data_fim.value);
   $('#dias-calculados').textContent = dias ? `${dias} dia(s)` : '–';
+  atualizarInfoLancamento();
 }
 formFerias.data_inicio.addEventListener('change', atualizarDiasCalculados);
 formFerias.data_fim.addEventListener('change', atualizarDiasCalculados);
+formFerias.usuario_id.addEventListener('change', atualizarInfoLancamento);
 
 function limparFormFerias() {
   formFerias.reset();
@@ -396,7 +585,7 @@ $('#cal-dias').addEventListener('click', (e) => {
   renderCalendario();
 });
 
-// ================== Usuários (RH) ==================
+// ================== Funcionários (RH e líder) ==================
 const formUsuario = $('#form-usuario');
 
 function renderSelectSetores() {
@@ -405,33 +594,71 @@ function renderSelectSetores() {
     estado.setores.map((s) => `<option value="${s.id}">${esc(s.nome)}</option>`).join('');
 }
 
+let situacaoAbertaId = null;
+
+// O líder só edita funcionários do próprio setor (não edita a si mesmo nem outros líderes).
+function podeEditarUsuario(u) {
+  if (estado.usuario.perfil === 'admin') return true;
+  return estado.usuario.perfil === 'lider' && u.perfil === 'funcionario';
+}
+
 function renderUsuarios() {
+  const ehAdmin = estado.usuario.perfil === 'admin';
   $('#tabela-usuarios').innerHTML = estado.usuarios
-    .map(
-      (u) => `<tr>
+    .map((u) => {
+      const sit = situacaoFerias(u);
+      const tirarAte = !sit ? '—'
+        : sit.vencidos ? '<span class="etiqueta vencido">Vencido</span>'
+        : sit.proximoLimite ? formatarData(sit.proximoLimite) : '—';
+      const editar = podeEditarUsuario(u)
+        ? `<button class="link" data-acao="editar-usuario" data-id="${u.id}">Editar</button>` : '';
+      const excluir = ehAdmin && u.id !== estado.usuario.id
+        ? `<button class="link perigo" data-acao="excluir-usuario" data-id="${u.id}">Excluir</button>` : '';
+      return `<tr>
         <td>${esc(u.nome)}</td>
         <td>${esc(u.login)}</td>
         <td>${esc(PERFIS[u.perfil])}</td>
         <td>${esc(u.setor) || '—'}</td>
+        <td>${u.data_admissao ? formatarData(u.data_admissao) : '—'}</td>
+        <td>${sit ? esc(sit.tempo) : '—'}</td>
+        <td>${sit ? `${sit.saldo} dia(s)` : '—'}</td>
+        <td>${tirarAte}</td>
         <td><span class="etiqueta ${u.ativo ? 'ativo' : 'inativo'}">${u.ativo ? 'Ativo' : 'Inativo'}</span></td>
         <td class="acoes">
-          <button class="link" data-acao="editar-usuario" data-id="${u.id}">Editar</button>
-          ${u.id === estado.usuario.id ? '' : `<button class="link perigo" data-acao="excluir-usuario" data-id="${u.id}">Excluir</button>`}
+          <button class="link" data-acao="situacao-usuario" data-id="${u.id}">Férias</button>
+          ${editar}${excluir}
         </td>
-      </tr>`
-    )
+      </tr>`;
+    })
     .join('');
 }
+
+function abrirSituacao(id) {
+  const u = estado.usuarios.find((x) => x.id === id);
+  if (!u) {
+    situacaoAbertaId = null;
+    $('#painel-situacao').hidden = true;
+    return;
+  }
+  situacaoAbertaId = id;
+  $('#titulo-situacao').textContent = `Situação de férias — ${u.nome}`;
+  $('#situacao-detalhe').innerHTML = htmlSituacao(situacaoFerias(u));
+  $('#painel-situacao').hidden = false;
+}
+
+$('#btn-fechar-situacao').addEventListener('click', () => {
+  situacaoAbertaId = null;
+  $('#painel-situacao').hidden = true;
+});
 
 function limparFormUsuario() {
   formUsuario.reset();
   formUsuario.editando_id.value = '';
   formUsuario.senha.placeholder = '';
   formUsuario.senha.required = true;
-  $('#titulo-form-usuario').textContent = 'Novo usuário';
+  $('#titulo-form-usuario').textContent = 'Novo funcionário';
   $('#btn-cancelar-usuario').hidden = true;
 }
-limparFormUsuario();
 
 $('#btn-cancelar-usuario').addEventListener('click', limparFormUsuario);
 
@@ -445,10 +672,11 @@ formUsuario.addEventListener('submit', async (e) => {
     perfil: formUsuario.perfil.value,
     setor_id: formUsuario.setor_id.value ? Number(formUsuario.setor_id.value) : null,
     ativo: formUsuario.ativo.checked,
+    data_admissao: formUsuario.data_admissao.value,
   };
   try {
     await api(id ? `/api/usuarios/${id}` : '/api/usuarios', { method: id ? 'PUT' : 'POST', body });
-    mensagem($('#msg-usuario'), id ? 'Usuário atualizado.' : 'Usuário cadastrado.', 'ok');
+    mensagem($('#msg-usuario'), id ? 'Funcionário atualizado.' : 'Funcionário cadastrado.', 'ok');
     limparFormUsuario();
     await carregarDados();
   } catch (err) {
@@ -462,8 +690,14 @@ $('#tabela-usuarios').addEventListener('click', async (e) => {
   const u = estado.usuarios.find((x) => x.id === Number(botao.dataset.id));
   if (!u) return;
 
+  if (botao.dataset.acao === 'situacao-usuario') {
+    abrirSituacao(u.id);
+    $('#painel-situacao').scrollIntoView({ behavior: 'smooth' });
+  }
+
   if (botao.dataset.acao === 'editar-usuario') {
     formUsuario.editando_id.value = u.id;
+    formUsuario.data_admissao.value = u.data_admissao ?? '';
     formUsuario.nome.value = u.nome;
     formUsuario.login.value = u.login;
     formUsuario.senha.value = '';

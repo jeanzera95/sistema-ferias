@@ -4,9 +4,18 @@ Controle de férias por setor, com três perfis de acesso:
 
 | Perfil | O que pode fazer |
 |---|---|
-| **RH (Administrador)** | Vê e gerencia as férias de **todos**. Cadastra setores e usuários (define quem é líder de cada setor). |
-| **Líder de setor** | Vê as férias de **todo o seu setor** e lança/edita/exclui as férias dos **funcionários** do setor. |
-| **Funcionário** | Vê **somente as próprias** férias. |
+| **RH (Administrador)** | Vê e gerencia as férias de **todos**. Cadastra setores e usuários de qualquer perfil (define quem é líder de cada setor). |
+| **Líder de setor** | Vê as férias de **todo o seu setor**, lança/edita/exclui as férias dos **funcionários** do setor e **cadastra/edita funcionários** do próprio setor (não exclui; pode marcar como inativo). |
+| **Funcionário** | Vê **somente as próprias** férias e o próprio saldo. |
+
+Todos veem a aba **Regras de férias** (resumo da CLT) e o **Calendário** (dentro do que podem ver).
+
+### Data de admissão e saldo
+
+Cada funcionário tem a **data de admissão**. A partir dela o sistema calcula, por período aquisitivo de 12 meses:
+direito (30 dias), dias lançados, saldo, **prazo para tirar** e se o prazo **venceu** (CLT: pagamento em dobro).
+Os dias lançados são descontados do período mais antigo. Ao lançar férias, aparecem **alertas** (não bloqueiam):
+início na sexta/sábado, aviso com menos de 30 dias, menos de 12 meses de casa e dias acima do saldo.
 
 Todas as regras são verificadas no **servidor** (não dá para burlar pelo navegador).
 

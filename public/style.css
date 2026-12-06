@@ -103,6 +103,29 @@ tbody tr:hover { background: #fafbfc; }
 .etiqueta.inativo { background: #fdecea; color: var(--cor-perigo); }
 .etiqueta.ativo { background: #e8f5e9; color: var(--cor-ok); }
 
+.etiqueta.quitado { background: #eceff1; color: #546e7a; }
+.etiqueta.a-vencer { background: #e3f2fd; color: #1565c0; }
+.etiqueta.vencido { background: #fdecea; color: var(--cor-perigo); }
+.etiqueta.aquisicao { background: #fff8e1; color: #8d6e00; }
+
+/* ---------- Situação de férias / saldo ---------- */
+.resumo-situacao { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.resumo-situacao div { background: var(--cor-fundo); border-radius: 8px; padding: 10px 12px; }
+.resumo-situacao span { display: block; font-size: 0.78rem; color: var(--cor-sutil); text-transform: uppercase; letter-spacing: 0.03em; }
+.resumo-situacao strong { font-size: 1.05rem; }
+.resumo-situacao .alerta strong { color: var(--cor-perigo); }
+
+.info-funcionario { background: var(--cor-fundo); border-radius: 6px; padding: 8px 12px; font-size: 0.9rem; }
+.avisos { margin: 0; padding: 8px 12px 8px 30px; background: #fff8e1; color: #6d5400; border-radius: 6px; font-size: 0.88rem; }
+.avisos li + li { margin-top: 4px; }
+
+/* ---------- Regras ---------- */
+.regras { max-width: 860px; line-height: 1.55; }
+.regras h3 { font-size: 0.98rem; margin: 22px 0 6px; }
+.regras p, .regras ul { margin: 0 0 6px; }
+.regras ul { padding-left: 22px; }
+.tabela-regras { width: auto; min-width: 280px; }
+
 /* ---------- Calendário ---------- */
 .cal-barra { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
 .cal-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

@@ -56,7 +56,7 @@ router.put('/minha-senha', exigirLogin, (req, res) => {
 function dadosPublicos(id) {
   return db
     .prepare(
-      `SELECT u.id, u.nome, u.login, u.perfil, u.setor_id, s.nome AS setor
+      `SELECT u.id, u.nome, u.login, u.perfil, u.setor_id, s.nome AS setor, u.data_admissao
        FROM usuarios u LEFT JOIN setores s ON s.id = u.setor_id WHERE u.id = ?`
     )
     .get(id);
