@@ -1,0 +1,8 @@
+
+/* ===== Aviso da versão de demonstração (GitHub Pages) ===== */
+.demo-aviso { margin-top: 8px; padding: 12px; border: 1px dashed var(--cor-borda); border-radius: var(--raio); background: var(--cor-fundo); font-size: 0.85rem; }
+.demo-aviso p { margin: 4px 0 8px; color: var(--cor-sutil); }
+.demo-aviso table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+.demo-aviso td { padding: 3px 4px; border-top: 1px solid var(--cor-borda); }
+.demo-aviso tr:hover td { background: #fff; }
+.demo-aviso button { width: 100%; }

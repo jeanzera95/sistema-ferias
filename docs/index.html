@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistema de Férias · Demonstração</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- ============ LOGIN ============ -->
+  <section id="tela-login" class="tela-login" hidden>
+    <form id="form-login" class="card card-login">
+      <h1>Sistema de Férias</h1>
+      <p class="sutil">Entre com seu login e senha</p>
+      <label>Login <input name="login" autocomplete="username" required autofocus /></label>
+      <label>Senha <input name="senha" type="password" autocomplete="current-password" required /></label>
+      <p id="msg-login" class="msg" hidden></p>
+      <button type="submit" class="primario">Entrar</button>
+    </form>
+  </section>
+
+  <!-- ============ APLICAÇÃO ============ -->
+  <section id="tela-app" hidden>
+    <header class="topo">
+      <h1>Sistema de Férias</h1>
+      <span id="info-usuario" class="info-usuario"></span>
+      <button id="btn-sair" class="secundario">Sair</button>
+    </header>
+    <nav id="abas" class="abas"></nav>
+
+    <main class="conteudo">
+      <!-- ---------- FÉRIAS ---------- -->
+      <section id="aba-ferias" class="aba">
+        <div id="painel-minha-situacao" class="card" hidden>
+          <h2>Minha situação de férias</h2>
+          <div id="minha-situacao"></div>
+        </div>
+
+        <div id="painel-lancar" class="card">
+          <h2 id="titulo-form-ferias">Lançar férias</h2>
+          <form id="form-ferias" class="grade-form">
+            <input type="hidden" name="editando_id" />
+            <label>Funcionário
+              <select name="usuario_id" required></select>
+            </label>
+            <label>Início <input type="date" name="data_inicio" min="2020-01-01" max="2050-12-31" required /></label>
+            <label>Fim <input type="date" name="data_fim" min="2020-01-01" max="2050-12-31" required /></label>
+            <label>Dias <output id="dias-calculados">–</output></label>
+            <label class="largo">Observação <input name="observacao" maxlength="200" placeholder="Opcional" /></label>
+            <div id="info-funcionario" class="info-funcionario largo" hidden></div>
+            <ul id="avisos-ferias" class="avisos largo" hidden></ul>
+            <div class="acoes-form largo">
+              <button type="submit" class="primario">Salvar</button>
+              <button type="button" id="btn-cancelar-ferias" class="secundario" hidden>Cancelar edição</button>
+            </div>
+          </form>
+          <p id="msg-ferias" class="msg" hidden></p>
+        </div>
+
+        <div class="card">
+          <div class="cabecalho-lista">
+            <h2 id="titulo-lista-ferias">Férias</h2>
+            <div class="filtros">
+              <input id="filtro-busca" type="search" placeholder="Buscar por nome..." />
+              <select id="filtro-status">
+                <option value="">Todos os status</option>
+                <option value="agendada">Agendada</option>
+                <option value="andamento">Em andamento</option>
+                <option value="concluida">Concluída</option>
+              </select>
+            </div>
+          </div>
+          <p id="resumo-ferias" class="sutil"></p>
+          <div class="tabela-rolagem">
+            <table>
+              <thead>
+                <tr>
+                  <th>Funcionário</th><th>Setor</th><th>Início</th><th>Fim</th><th>Dias</th>
+                  <th>Status</th><th>Observação</th><th>Lançado por</th><th></th>
+                </tr>
+              </thead>
+              <tbody id="tabela-ferias"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- CALENDÁRIO ---------- -->
+      <section id="aba-calendario" class="aba" hidden>
+        <div class="card">
+          <div class="cal-barra">
+            <div class="cal-nav">
+              <button type="button" id="cal-anterior" class="secundario" title="Mês anterior">‹</button>
+              <select id="cal-mes" aria-label="Mês"></select>
+              <select id="cal-ano" aria-label="Ano"></select>
+              <button type="button" id="cal-proximo" class="secundario" title="Próximo mês">›</button>
+              <button type="button" id="cal-hoje" class="secundario">Hoje</button>
+            </div>
+            <select id="cal-setor" aria-label="Setor" hidden></select>
+          </div>
+          <p id="cal-resumo" class="sutil"></p>
+          <div class="calendario">
+            <div class="cal-semana">Dom</div><div class="cal-semana">Seg</div><div class="cal-semana">Ter</div>
+            <div class="cal-semana">Qua</div><div class="cal-semana">Qui</div><div class="cal-semana">Sex</div>
+            <div class="cal-semana">Sáb</div>
+          </div>
+          <div id="cal-dias" class="calendario"></div>
+        </div>
+
+        <div class="card">
+          <h2 id="cal-detalhe-titulo">De férias neste mês</h2>
+          <ul id="cal-detalhe" class="cal-lista"></ul>
+        </div>
+      </section>
+
+      <!-- ---------- FUNCIONÁRIOS (RH e líder) ---------- -->
+      <section id="aba-usuarios" class="aba" hidden>
+        <div class="card">
+          <h2 id="titulo-form-usuario">Novo funcionário</h2>
+          <p id="dica-form-usuario" class="sutil" hidden></p>
+          <form id="form-usuario" class="grade-form">
+            <input type="hidden" name="editando_id" />
+            <label>Nome <input name="nome" required /></label>
+            <label>Login <input name="login" required autocomplete="off" /></label>
+            <label>Senha <input name="senha" type="password" autocomplete="new-password" /></label>
+            <label>Data de admissão <input type="date" name="data_admissao" min="1950-01-01" max="2050-12-31" /></label>
+            <label id="campo-perfil">Perfil
+              <select name="perfil" required>
+                <option value="funcionario">Funcionário</option>
+                <option value="lider">Líder de setor</option>
+                <option value="admin">RH (Administrador)</option>
+              </select>
+            </label>
+            <label id="campo-setor">Setor <select name="setor_id"></select></label>
+            <label class="checkbox"><input type="checkbox" name="ativo" checked /> Ativo</label>
+            <div class="acoes-form largo">
+              <button type="submit" class="primario">Salvar</button>
+              <button type="button" id="btn-cancelar-usuario" class="secundario" hidden>Cancelar edição</button>
+            </div>
+          </form>
+          <p id="msg-usuario" class="msg" hidden></p>
+        </div>
+        <div class="card">
+          <h2 id="titulo-lista-usuarios">Funcionários</h2>
+          <div class="tabela-rolagem">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nome</th><th>Login</th><th>Perfil</th><th>Setor</th><th>Admissão</th><th>Tempo de casa</th>
+                  <th>Saldo de férias</th><th>Tirar até</th><th>Situação</th><th></th>
+                </tr>
+              </thead>
+              <tbody id="tabela-usuarios"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="painel-situacao" class="card" hidden>
+          <div class="cabecalho-lista">
+            <h2 id="titulo-situacao">Situação de férias</h2>
+            <button type="button" id="btn-fechar-situacao" class="secundario">Fechar</button>
+          </div>
+          <div id="situacao-detalhe"></div>
+        </div>
+      </section>
+
+      <!-- ---------- REGRAS DE FÉRIAS ---------- -->
+      <section id="aba-regras" class="aba" hidden>
+        <div class="card regras">
+          <h2>Regras de férias (CLT)</h2>
+          <p class="sutil">Resumo das regras da CLT (arts. 129 a 145). Em caso de dúvida, consulte o RH.</p>
+
+          <h3>1. Direito a férias — período aquisitivo</h3>
+          <p>A cada <strong>12 meses de trabalho</strong>, contados da <strong>data de admissão</strong>, o funcionário
+            ganha direito a <strong>30 dias corridos</strong> de férias.</p>
+
+          <h3>2. Prazo para tirar — período concessivo</h3>
+          <p>As férias devem ser tiradas nos <strong>12 meses seguintes</strong> ao período aquisitivo.
+            Se o prazo vencer sem as férias, a empresa paga em <strong>dobro</strong> (art. 137).</p>
+
+          <h3>3. Divisão em até 3 períodos</h3>
+          <ul>
+            <li>Com a concordância do funcionário, as férias podem ser divididas em <strong>até 3 períodos</strong>.</li>
+            <li>Um deles precisa ter <strong>pelo menos 14 dias</strong> corridos.</li>
+            <li>Os demais não podem ter <strong>menos de 5 dias</strong> cada.</li>
+          </ul>
+
+          <h3>4. Início das férias</h3>
+          <p>As férias <strong>não podem começar nos 2 dias antes</strong> de feriado ou do descanso semanal
+            remunerado (normalmente sábado e domingo). Na prática, evite começar na <strong>sexta</strong> ou no <strong>sábado</strong>.</p>
+
+          <h3>5. Aviso e pagamento</h3>
+          <ul>
+            <li>O funcionário deve ser avisado por escrito com pelo menos <strong>30 dias de antecedência</strong>.</li>
+            <li>O pagamento (salário + <strong>1/3 constitucional</strong>) deve ser feito até <strong>2 dias antes</strong> do início.</li>
+            <li>O funcionário pode <strong>vender 1/3</strong> das férias (10 dias — abono pecuniário), pedindo até 15 dias antes do fim do período aquisitivo.</li>
+          </ul>
+
+          <h3>6. Faltas injustificadas no período aquisitivo</h3>
+          <table class="tabela-regras">
+            <thead><tr><th>Faltas</th><th>Dias de férias</th></tr></thead>
+            <tbody>
+              <tr><td>até 5</td><td>30 dias</td></tr>
+              <tr><td>6 a 14</td><td>24 dias</td></tr>
+              <tr><td>15 a 23</td><td>18 dias</td></tr>
+              <tr><td>24 a 32</td><td>12 dias</td></tr>
+              <tr><td>mais de 32</td><td>perde o direito</td></tr>
+            </tbody>
+          </table>
+
+          <h3>Como o sistema aplica</h3>
+          <ul>
+            <li>Bloqueia períodos com <strong>menos de 5</strong> ou <strong>mais de 30 dias</strong> e períodos que se sobrepõem.</li>
+            <li>Calcula o <strong>saldo</strong> e o <strong>prazo para tirar</strong> a partir da data de admissão
+              (os dias lançados são descontados do período aquisitivo mais antigo).</li>
+            <li>Mostra <strong>alertas</strong> ao lançar: início na sexta/sábado, aviso com menos de 30 dias,
+              funcionário com menos de 12 meses de casa e dias acima do saldo.</li>
+            <li>O sistema considera 30 dias por período; faltas e feriados não são descontados automaticamente.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ---------- SETORES (RH) ---------- -->
+      <section id="aba-setores" class="aba" hidden>
+        <div class="card">
+          <h2 id="titulo-form-setor">Novo setor</h2>
+          <form id="form-setor" class="grade-form">
+            <input type="hidden" name="editando_id" />
+            <label>Nome do setor <input name="nome" required /></label>
+            <div class="acoes-form">
+              <button type="submit" class="primario">Salvar</button>
+              <button type="button" id="btn-cancelar-setor" class="secundario" hidden>Cancelar edição</button>
+            </div>
+          </form>
+          <p id="msg-setor" class="msg" hidden></p>
+        </div>
+        <div class="card">
+          <h2>Setores</h2>
+          <table>
+            <thead><tr><th>Setor</th><th>Líder(es)</th><th>Pessoas</th><th></th></tr></thead>
+            <tbody id="tabela-setores"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ---------- MINHA CONTA ---------- -->
+      <section id="aba-conta" class="aba" hidden>
+        <div class="card card-estreito">
+          <h2>Alterar minha senha</h2>
+          <form id="form-senha">
+            <label>Senha atual <input name="senha_atual" type="password" autocomplete="current-password" required /></label>
+            <label>Nova senha <input name="nova_senha" type="password" autocomplete="new-password" minlength="6" required /></label>
+            <label>Confirmar nova senha <input name="confirmar" type="password" autocomplete="new-password" minlength="6" required /></label>
+            <button type="submit" class="primario">Alterar senha</button>
+          </form>
+          <p id="msg-senha" class="msg" hidden></p>
+        </div>
+      </section>
+    </main>
+  </section>
+
+  <script src="api-demo.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
