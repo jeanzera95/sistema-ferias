@@ -1,0 +1,15 @@
+# Configuração para hospedar no Render (https://render.com) - plano gratuito.
+# Atenção: no plano gratuito o disco é temporário. O banco (data/ferias.db) é
+# recriado com os usuários de teste sempre que o serviço reinicia ou dorme.
+services:
+  - type: web
+    name: sistema-ferias-jean
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: 22.16.0
+      - key: SESSION_SECRET
+        generateValue: true
